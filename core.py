@@ -8,15 +8,15 @@ import numpy as np
 # ---------------------------------------------------------------- model registry
 # Edit paths/notes to match the weights you copy into ./models
 MODELS = {
-    "YOLOv8n  v1 (baseline, dataset 1)":   {"type": "yolo", "path": "models/ppe_best_v1.pt",
+    "YOLOv8n  v1 (baseline, dataset 1)":   {"type": "yolo", "path": "ppe_best_v1.pt",
         "note": "First baseline. Small single dataset, weakest generalisation."},
-    "YOLOv8n  v2 (merged datasets)":       {"type": "yolo", "path": "models/ppe_best_v2.pt",
+    "YOLOv8n  v2 (merged datasets)":       {"type": "yolo", "path": "ppe_best_v2.pt",
         "note": "Merged 7-class schema, before rebalancing."},
-    "YOLOv8n  v3 (merged, biased)":        {"type": "yolo", "path": "models/ppe_v3_final.pt",
+    "YOLOv8n  v3 (merged, biased)":        {"type": "yolo", "path": "ppe_v3_final.pt",
         "note": "Boot-dominated data caused class bias."},
-    "YOLOv8n  v4 (rebalanced)":            {"type": "yolo", "path": "models/ppe_v4_final.pt",
+    "YOLOv8n  v4 (rebalanced)":            {"type": "yolo", "path": "ppe_v4_final.pt",
         "note": "Boot class undersampled to 35%."},
-    "YOLO11n  clean (leak-free split)":    {"type": "yolo", "path": "models/ppe_yolo11_clean_best.pt",
+    "YOLO11n  clean (leak-free split)":    {"type": "yolo", "path": "ppe_yolo11_clean_best.pt",
         "note": "Group-based split, honest test mAP: hardhat 77.6, vest 78.9. Fails on real-world photos/video (domain shift)."},
     "Qwen3-VL-2B (zero-shot VLM)":         {"type": "vlm", "path": "Qwen/Qwen3-VL-2B-Instruct",
         "note": "No training. Finds hardhats/vests in real photos but is ~15-60 s per image, needs a GPU, boxes are loose."},
@@ -70,11 +70,30 @@ def compliance_status(dets):
                             "missed them (domain shift). Treat as inconclusive.")
 
 # ---------------------------------------------------------------- YOLO
+def ensure_weights(path):
+    """Use the local file if present; otherwise download it from Google Drive (ids in weights_ids.json)."""
+    p = Path(path)
+    if p.exists():
+        return str(p)
+    ids_file = Path(__file__).with_name("weights_ids.json")
+    ids = json.loads(ids_file.read_text()) if ids_file.exists() else {}
+    fid = ids.get(p.name, "")
+    if not fid or fid.startswith("PASTE"):
+        raise FileNotFoundError(f"Weights not found: {path}. Put the .pt file in models/ or add its Google Drive id to weights_ids.json.")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import gdown
+        gdown.download(id=fid, output=str(p), quiet=True)
+    except Exception as e:
+        raise RuntimeError(f"Could not download {p.name} from Google Drive: {e}")
+    if not p.exists() or p.stat().st_size < 1_000_000:
+        p.unlink(missing_ok=True)
+        raise RuntimeError(f"Download of {p.name} failed. Check that its Drive link is shared as 'Anyone with the link'.")
+    return str(p)
+
 def load_yolo(path):
     from ultralytics import YOLO
-    if not Path(path).exists():
-        raise FileNotFoundError(f"Weights not found: {path}. Copy the .pt file into the models/ folder.")
-    return YOLO(path)
+    return YOLO(ensure_weights(path))
 
 def run_yolo(model, img_bgr, conf=0.4, imgsz=640):
     t0 = time.perf_counter()
