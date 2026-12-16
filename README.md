@@ -6,6 +6,7 @@ Detection of personal protective equipment (PPE) on workers, built as an interns
 - **Demo video:** https://drive.google.com/file/d/1JPKR12b7tt91IVnDDaEQbVpCoA3iRBrS/view?usp=sharing
 
 **Author:** Zubeda Raheem, Internee at AI Tech NCP
+
 **Supervisor:** Miss Kainat
 
 ## What it does
